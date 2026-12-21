@@ -7,21 +7,30 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 8724);
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    }
-  }
-});
+const ai = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    })
+  : null;
 
 // API Routes
 app.post("/api/campaign/suggest", async (req, res) => {
+  if (!ai)
+    return res
+      .status(503)
+      .json({
+        error:
+          "AI is optional. Set GEMINI_API_KEY on the server to use this tool.",
+      });
   const { campaignType, brandDetails, visualStyle } = req.body;
 
   try {
@@ -48,23 +57,34 @@ app.post("/api/campaign/suggest", async (req, res) => {
               imagePrompt: { type: Type.STRING },
               colors: {
                 type: Type.ARRAY,
-                items: { type: Type.STRING }
-              }
+                items: { type: Type.STRING },
+              },
             },
-            required: ["headline", "description", "imagePrompt", "colors"]
-          }
-        }
-      }
+            required: ["headline", "description", "imagePrompt", "colors"],
+          },
+        },
+      },
     });
 
     res.json(JSON.parse(response.text || "[]"));
   } catch (error: any) {
-    console.error("Gemini Error:", error);
-    res.status(500).json({ error: error.message });
+    console.error("Generation request failed");
+    res
+      .status(500)
+      .json({
+        error: "Generation unavailable. Check your model configuration.",
+      });
   }
 });
 
 app.post("/api/campaign/generate-image", async (req, res) => {
+  if (!ai)
+    return res
+      .status(503)
+      .json({
+        error:
+          "AI is optional. Set GEMINI_API_KEY on the server to use this tool.",
+      });
   const { prompt, aspectRatio = "1:1" } = req.body;
 
   try {
@@ -73,16 +93,18 @@ app.post("/api/campaign/generate-image", async (req, res) => {
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash-image",
       contents: {
-        parts: [{ text: prompt }]
+        parts: [{ text: prompt }],
       },
       config: {
         imageConfig: {
-          aspectRatio: aspectRatio as any
-        }
-      }
+          aspectRatio: aspectRatio as any,
+        },
+      },
     });
 
-    const part = response.candidates?.[0]?.content?.parts.find(p => p.inlineData);
+    const part = response.candidates?.[0]?.content?.parts.find(
+      (p) => p.inlineData,
+    );
     if (part?.inlineData) {
       res.json({ imageUrl: `data:image/png;base64,${part.inlineData.data}` });
     } else {
@@ -90,27 +112,34 @@ app.post("/api/campaign/generate-image", async (req, res) => {
     }
   } catch (error: any) {
     console.error("Image Gen Error:", error);
-    res.status(500).json({ error: error.message });
+    res
+      .status(500)
+      .json({
+        error: "Generation unavailable. Check your model configuration.",
+      });
   }
 });
 
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
+  if (
+    process.env.NODE_ENV !== "production" &&
+    !process.argv[1]?.endsWith("server.cjs")
+  ) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), "dist", "client");
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+  app.listen(PORT, process.env.HOST || "127.0.0.1", () => {
+    console.log(`Server running on http://127.0.0.1:${PORT}`);
   });
 }
 
