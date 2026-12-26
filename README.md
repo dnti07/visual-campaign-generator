@@ -1,5 +1,7 @@
 # Visual Campaign Generator
 
+**[How the code works](CODE_GUIDE.md)** · Follow the design from a React edit to a full-resolution canvas export.
+
 **Version 2 · Art direction** &nbsp; / &nbsp; [Try the studio](https://dnti07.github.io/resume/studio/campaign.html) &nbsp; / &nbsp; [Version 1 · Original application](https://github.com/dnti07/visual-campaign-generator/tree/v1-original)
 
 Compose a poster, social graphic, story or banner in your browser. The sample is fictional. Replace the copy, adjust the artwork and download the exact canvas you preview.
